@@ -7,15 +7,20 @@ public final class Commands {
 
     private Commands() {}
 
-    public enum Type { START, PAUSE, RESUME, STEP, STOP }
+    public enum Type { START, PAUSE, RESUME, STEP, STOP, SPEED }
 
     public static SimulationCommand of(Type type, Integer minutes) {
+        return of(type, minutes, null);
+    }
+
+    public static SimulationCommand of(Type type, Integer minutes, Integer speed) {
         return switch (type) {
             case START -> new StartCommand();
             case PAUSE -> new PauseCommand();
             case RESUME -> new ResumeCommand();
             case STEP -> new StepCommand(minutes == null ? 1 : minutes);
             case STOP -> new StopCommand();
+            case SPEED -> new SpeedCommand(speed == null ? 1 : speed);
         };
     }
 
@@ -46,6 +51,18 @@ public final class Commands {
 
         @Override public void execute(SimulationRun run) { run.step(minutes); }
         @Override public String describe() { return "STEP " + minutes; }
+    }
+
+    /** Changes how many virtual minutes pass per real-time tick. */
+    public static final class SpeedCommand implements SimulationCommand {
+        private final int speed;
+
+        public SpeedCommand(int speed) {
+            this.speed = speed;
+        }
+
+        @Override public void execute(SimulationRun run) { run.setSpeed(speed); }
+        @Override public String describe() { return "SPEED " + speed + "x"; }
     }
 
     public static final class StopCommand implements SimulationCommand {

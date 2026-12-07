@@ -6,6 +6,7 @@ import com.delivery.simulation.domain.dispatch.DispatchStrategy;
 import com.delivery.simulation.domain.dispatch.StrategyType;
 import com.delivery.simulation.domain.dispatch.eligibility.EligibilityHandler;
 import com.delivery.simulation.domain.model.Courier;
+import com.delivery.simulation.domain.model.OrderKind;
 import com.delivery.simulation.domain.model.OrderSpec;
 import com.delivery.simulation.domain.model.Point;
 import com.delivery.simulation.domain.model.Scenario;
@@ -48,6 +49,9 @@ public class SimulationRun {
     private int nextSpecIndex = 0;
     /** Status changes accepted by order-service (creations included); statistics should receive the same number. */
     private int orderEventsSent = 0;
+    /** Virtual minutes simulated per real-time tick (1x, 2x, 4x or 8x). */
+    private int speed = 1;
+    private int placedOrders = 0;
 
     public SimulationRun(String id, String comparisonId, Scenario scenario, DispatchStrategy strategy,
                          RoutingService routing, EligibilityHandler eligibility, OrderGateway orderGateway) {
@@ -95,6 +99,49 @@ public class SimulationRun {
         }
         for (int i = 0; i < minutes && state != RunState.FINISHED; i++) {
             tick();
+        }
+    }
+
+    public void setSpeed(int speed) {
+        if (speed != 1 && speed != 2 && speed != 4 && speed != 8) {
+            throw new IllegalArgumentException("Speed must be 1, 2, 4 or 8");
+        }
+        if (state == RunState.FINISHED) {
+            throw new IllegalStateException("Run is already finished");
+        }
+        this.speed = speed;
+        log("RUN", "Speed set to " + speed + "x");
+    }
+
+    /**
+     * Adds an order placed by the user at the current virtual minute. order-service validates it
+     * (Factory Method rules per order type); an invalid order throws IllegalArgumentException.
+     */
+    public SimOrder placeOrder(OrderKind kind, Point pickup, Point dropoff, double weightKg, boolean express) {
+        if (state == RunState.FINISHED) {
+            throw new IllegalStateException("Cannot place an order in a finished run");
+        }
+        requireOnGrid(pickup, "pickup");
+        requireOnGrid(dropoff, "drop-off");
+        if (pickup.sameAs(dropoff)) {
+            throw new IllegalArgumentException("Pickup and drop-off must be different places");
+        }
+        OrderSpec spec = new OrderSpec("P" + (placedOrders + 1), kind, pickup, dropoff, weightKg, clock, express, false);
+        double routeKm = routing.distanceKm(pickup, dropoff);
+        String externalId = orderGateway.createOrder(runInfo(), spec, routeKm, clock);
+        placedOrders++;
+        SimOrder order = new SimOrder(spec, externalId);
+        orders.put(spec.id(), order);
+        orderEventsSent++;
+        log("ORDER_PLACED", spec.id() + " (" + kind + ", " + weightKg + " kg) placed by the user");
+        return order;
+    }
+
+    private void requireOnGrid(Point p, String name) {
+        int n = scenario.getGridSize();
+        boolean integer = p.x() == Math.rint(p.x()) && p.y() == Math.rint(p.y());
+        if (!integer || p.x() < 0 || p.y() < 0 || p.x() >= n || p.y() >= n) {
+            throw new IllegalArgumentException("The " + name + " point must be an intersection inside the " + n + "x" + n + " grid");
         }
     }
 
@@ -296,6 +343,8 @@ public class SimulationRun {
     public RunState getState() { return state; }
     public int getClock() { return clock; }
     public int getOrderEventsSent() { return orderEventsSent; }
+    public int getSpeed() { return speed; }
+    public int getTotalOrders() { return scenario.getOrderSpecs().size() + placedOrders; }
     public List<Courier> getCouriers() { return List.copyOf(couriers.values()); }
     public List<SimOrder> getOrders() { return List.copyOf(orders.values()); }
     public List<SimulationEvent> getEvents() { return Collections.unmodifiableList(events); }

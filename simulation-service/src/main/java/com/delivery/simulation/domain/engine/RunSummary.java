@@ -24,7 +24,8 @@ public record RunSummary(
         double averageDeliveryMinutes,
         double totalCostMdl,
         Map<String, Integer> workloadByCourier,
-        int orderEventsSent) {
+        int orderEventsSent,
+        int speed) {
 
     public static RunSummary of(SimulationRun run) {
         int delivered = 0;
@@ -52,8 +53,8 @@ public record RunSummary(
             workload.put(c.getId(), c.getCompletedDeliveries());
         }
         return new RunSummary(run.getId(), run.getStrategyType().name(), run.getState().name(), run.getClock(),
-                run.getScenario().getOrderSpecs().size(), delivered, cancelled, inProgress,
+                run.getTotalOrders(), delivered, cancelled, inProgress,
                 Math.round(avg * 10.0) / 10.0, Math.round(cost * 100.0) / 100.0, workload,
-                run.getOrderEventsSent());
+                run.getOrderEventsSent(), run.getSpeed());
     }
 }
