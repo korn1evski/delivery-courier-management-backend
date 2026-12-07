@@ -1,0 +1,69 @@
+services:
+  orders-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_USER: delivery
+      POSTGRES_PASSWORD: delivery
+    ports: ["5433:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U delivery -d orders"]
+      interval: 5s
+      retries: 10
+
+  statistics-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: statistics
+      POSTGRES_USER: delivery
+      POSTGRES_PASSWORD: delivery
+    ports: ["5434:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U delivery -d statistics"]
+      interval: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    ports: ["5672:5672", "15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      retries: 20
+
+  order-service:
+    build: { context: ., args: { SERVICE: order-service } }
+    environment:
+      DB_URL: jdbc:postgresql://orders-db:5432/orders
+      RABBIT_HOST: rabbitmq
+    ports: ["8082:8082"]
+    depends_on:
+      orders-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  statistics-service:
+    build: { context: ., args: { SERVICE: statistics-service } }
+    environment:
+      DB_URL: jdbc:postgresql://statistics-db:5432/statistics
+      RABBIT_HOST: rabbitmq
+    ports: ["8083:8083"]
+    depends_on:
+      statistics-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  simulation-service:
+    build: { context: ., args: { SERVICE: simulation-service } }
+    environment:
+      ORDER_SERVICE_URL: http://order-service:8082
+    ports: ["8081:8081"]
+    depends_on: [order-service]
+
+  api-gateway:
+    build: { context: ., args: { SERVICE: api-gateway } }
+    environment:
+      SIMULATION_SERVICE_URL: http://simulation-service:8081
+      ORDER_SERVICE_URL: http://order-service:8082
+      STATISTICS_SERVICE_URL: http://statistics-service:8083
+      FRONTEND_ORIGIN: http://localhost:5173
+    ports: ["8080:8080"]
+    depends_on: [simulation-service, order-service, statistics-service]
