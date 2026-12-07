@@ -9,6 +9,7 @@ import com.delivery.simulation.domain.engine.SimulationRun;
 import com.delivery.simulation.domain.model.Courier;
 import com.delivery.simulation.domain.model.SimOrder;
 import com.delivery.simulation.domain.model.OrderKind;
+import com.delivery.simulation.domain.model.VehicleType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -48,6 +49,8 @@ public final class SimulationDtos {
             boolean express) {}
 
     public record CancelResponse(String orderId, boolean accepted) {}
+
+    public record HireCourierRequest(@NotNull VehicleType vehicle, @NotNull @Valid PointDto position) {}
 
     public record PointDto(double x, double y) {}
 

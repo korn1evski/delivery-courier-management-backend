@@ -9,6 +9,7 @@ import com.delivery.simulation.domain.model.Courier;
 import com.delivery.simulation.domain.model.OrderKind;
 import com.delivery.simulation.domain.model.OrderSpec;
 import com.delivery.simulation.domain.model.Point;
+import com.delivery.simulation.domain.model.VehicleType;
 import com.delivery.simulation.domain.model.Scenario;
 import com.delivery.simulation.domain.model.SimOrder;
 import com.delivery.simulation.domain.model.SimOrderStatus;
@@ -135,6 +136,22 @@ public class SimulationRun {
         orderEventsSent++;
         log("ORDER_PLACED", spec.id() + " (" + kind + ", " + weightKg + " kg) placed by the user");
         return order;
+    }
+
+    /** Adds a courier to the run at an intersection. It becomes available for dispatch at once. */
+    public Courier hireCourier(VehicleType vehicle, Point position) {
+        if (state == RunState.FINISHED) {
+            throw new IllegalStateException("Cannot hire a courier in a finished run");
+        }
+        requireOnGrid(position, "starting");
+        if (couriers.size() >= 30) {
+            throw new IllegalArgumentException("A run can have at most 30 couriers");
+        }
+        String id = "C" + (couriers.size() + 1);
+        Courier courier = new Courier(id, "New courier " + (couriers.size() + 1), vehicle, position);
+        couriers.put(id, courier);
+        log("COURIER_HIRED", id + " (" + vehicle + ") hired at " + (int) position.x() + "," + (int) position.y());
+        return courier;
     }
 
     private void requireOnGrid(Point p, String name) {
