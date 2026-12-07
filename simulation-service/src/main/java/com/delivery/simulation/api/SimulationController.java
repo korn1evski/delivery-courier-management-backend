@@ -4,6 +4,7 @@ import com.delivery.simulation.api.dto.SimulationDtos.CancelResponse;
 import com.delivery.simulation.api.dto.SimulationDtos.CommandRequest;
 import com.delivery.simulation.api.dto.SimulationDtos.CompareRequest;
 import com.delivery.simulation.api.dto.SimulationDtos.ConfigRequest;
+import com.delivery.simulation.api.dto.SimulationDtos.HireCourierRequest;
 import com.delivery.simulation.api.dto.SimulationDtos.PlaceOrderRequest;
 import com.delivery.simulation.api.dto.SimulationDtos.RunSnapshot;
 import com.delivery.simulation.application.ComparisonResult;
@@ -72,6 +73,17 @@ public class SimulationController {
     public RunSnapshot placeOrder(@PathVariable String runId, @Valid @RequestBody PlaceOrderRequest request) {
         var run = facade.placeOrder(runId, request.type(), new Point(request.pickup().x(), request.pickup().y()),
                 new Point(request.dropoff().x(), request.dropoff().y()), request.weightKg(), request.express());
+        streams.broadcast(runId);
+        synchronized (run) {
+            return RunSnapshot.of(run);
+        }
+    }
+
+    /** Hires a courier during a run; it is available for dispatch immediately. */
+    @PostMapping("/{runId}/couriers")
+    @ResponseStatus(HttpStatus.CREATED)
+    public RunSnapshot hireCourier(@PathVariable String runId, @Valid @RequestBody HireCourierRequest request) {
+        var run = facade.hireCourier(runId, request.vehicle(), new Point(request.position().x(), request.position().y()));
         streams.broadcast(runId);
         synchronized (run) {
             return RunSnapshot.of(run);

@@ -12,6 +12,7 @@ import com.delivery.simulation.domain.model.OrderKind;
 import com.delivery.simulation.domain.model.Point;
 import com.delivery.simulation.domain.model.Scenario;
 import com.delivery.simulation.domain.model.ScenarioBuilder;
+import com.delivery.simulation.domain.model.VehicleType;
 import com.delivery.simulation.domain.routing.GridDistanceCalculator;
 import com.delivery.simulation.domain.routing.GridRoutingAdapter;
 import com.delivery.simulation.domain.routing.MapApiRoutingAdapter;
@@ -100,6 +101,15 @@ public class SimulationFacade {
         SimulationRun run = get(runId);
         synchronized (run) {
             run.placeOrder(kind, pickup, dropoff, weightKg, express);
+        }
+        return run;
+    }
+
+    /** Lets the user add a courier to a run that is not finished. */
+    public SimulationRun hireCourier(String runId, VehicleType vehicle, Point position) {
+        SimulationRun run = get(runId);
+        synchronized (run) {
+            run.hireCourier(vehicle, position);
         }
         return run;
     }
