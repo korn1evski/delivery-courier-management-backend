@@ -14,6 +14,8 @@ import com.delivery.simulation.domain.engine.SimulationRun;
 import com.delivery.simulation.domain.model.OrderKind;
 import com.delivery.simulation.domain.model.OrderSpec;
 import com.delivery.simulation.domain.model.Point;
+import com.delivery.simulation.domain.model.Courier;
+import com.delivery.simulation.domain.model.VehicleType;
 import com.delivery.simulation.domain.model.Scenario;
 import com.delivery.simulation.domain.model.ScenarioBuilder;
 import org.junit.jupiter.api.BeforeEach;
@@ -146,6 +148,19 @@ class SimulationFacadeTest {
         assertThrows(IllegalArgumentException.class,
                 () -> facade.placeOrder(run.getId(), OrderKind.PARCEL, new Point(1, 1), new Point(30, 3), 2.0, false));
         assertEquals(20, run.getTotalOrders());
+    }
+
+    @Test
+    void couriersNeverCutAcrossBlocks() {
+        // A courier released in the middle of a vertical street, then sent somewhere else.
+        Courier courier = new Courier("C9", "Test", VehicleType.CAR, new Point(4, 6.5));
+        Point target = new Point(9, 2);
+        while (!courier.getPosition().sameAs(target)) {
+            courier.moveTowards(target, 0.3);
+            Point p = courier.getPosition();
+            boolean onStreet = Math.abs(p.x() - Math.rint(p.x())) < 1e-9 || Math.abs(p.y() - Math.rint(p.y())) < 1e-9;
+            assertTrue(onStreet, "Courier left the streets at " + p);
+        }
     }
 
     private static List<String> keys(List<RunSummary> runs) {
