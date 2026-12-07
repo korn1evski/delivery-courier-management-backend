@@ -4,10 +4,12 @@ import com.delivery.simulation.api.dto.SimulationDtos.CancelResponse;
 import com.delivery.simulation.api.dto.SimulationDtos.CommandRequest;
 import com.delivery.simulation.api.dto.SimulationDtos.CompareRequest;
 import com.delivery.simulation.api.dto.SimulationDtos.ConfigRequest;
+import com.delivery.simulation.api.dto.SimulationDtos.PlaceOrderRequest;
 import com.delivery.simulation.api.dto.SimulationDtos.RunSnapshot;
 import com.delivery.simulation.application.ComparisonResult;
 import com.delivery.simulation.application.SimulationFacade;
 import com.delivery.simulation.domain.engine.RunSummary;
+import com.delivery.simulation.domain.model.Point;
 import com.delivery.simulation.infrastructure.streaming.RunStreamRegistry;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -57,7 +59,19 @@ public class SimulationController {
 
     @PostMapping("/{runId}/commands")
     public RunSnapshot command(@PathVariable String runId, @Valid @RequestBody CommandRequest request) {
-        var run = facade.execute(runId, request.type(), request.minutes());
+        var run = facade.execute(runId, request.type(), request.minutes(), request.speed());
+        streams.broadcast(runId);
+        synchronized (run) {
+            return RunSnapshot.of(run);
+        }
+    }
+
+    /** Places a new order in a running or paused run; order-service validates it. */
+    @PostMapping("/{runId}/orders")
+    @ResponseStatus(HttpStatus.CREATED)
+    public RunSnapshot placeOrder(@PathVariable String runId, @Valid @RequestBody PlaceOrderRequest request) {
+        var run = facade.placeOrder(runId, request.type(), new Point(request.pickup().x(), request.pickup().y()),
+                new Point(request.dropoff().x(), request.dropoff().y()), request.weightKg(), request.express());
         streams.broadcast(runId);
         synchronized (run) {
             return RunSnapshot.of(run);
