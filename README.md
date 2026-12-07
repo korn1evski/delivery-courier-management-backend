@@ -1,5 +1,7 @@
 # Delivery and Courier Management Simulator — Backend
 
+[![CI](https://github.com/korn1evski/delivery-courier-management-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/korn1evski/delivery-courier-management-backend/actions/workflows/ci.yml)
+
 *Simulator pentru gestionarea livrărilor și a curierilor*
 
 University project for **Arhitectura sistemelor software (ASS)** and **Tehnici de proiectare a sistemelor software (TPSS)**.
@@ -99,6 +101,16 @@ docker compose up --build
 ```bash
 mvn test
 ```
+
+### Run the end-to-end smoke test
+
+With the services running (`docker compose up --build -d`):
+
+```bash
+./scripts/smoke-test.sh
+```
+
+GitHub Actions runs both on every push and pull request.
 
 ### Running services from an IDE
 
