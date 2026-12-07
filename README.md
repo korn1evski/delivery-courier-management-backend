@@ -41,6 +41,9 @@ flowchart LR
 - **simulation → order is synchronous REST.** The simulation waits for order-service to accept or reject each transition (HTTP 409 = rejected by the State pattern), so the order of events is fixed.
 - **order → statistics is asynchronous (RabbitMQ).** Statistics are not on the critical path; if statistics-service is down, the simulation keeps working and events wait in the queue.
 - **Database per service.** Services never read each other's tables.
+- **Eventual consistency is made visible.** Every run reports `orderEventsSent`; statistics-service reports `eventsReceived`. A report is complete when the two match, and the frontend shows the progress until then.
+- **Duplicate events are ignored.** RabbitMQ delivers at least once; an order reaches each status only once, so statistics-service skips an event whose (order, status) pair it has already recorded.
+- **Live updates use Server-Sent Events.** The dashboard subscribes to a run and receives a snapshot after every virtual minute, instead of polling.
 
 ### Layers inside each service
 
@@ -131,6 +134,7 @@ docker compose up orders-db statistics-db rabbitmq
 | POST | `/api/simulations` | Create a run. Body: `{ "orderCount": 20, "courierCount": 5, "durationMinutes": 240, "seed": 42, "strategy": "NEAREST", "routingMode": "GRID" }` (all optional) |
 | GET | `/api/simulations` | List runs with live summaries |
 | GET | `/api/simulations/{runId}` | Snapshot: grid, couriers, orders, metrics, event log, command history |
+| GET | `/api/simulations/{runId}/stream` | Live updates (Server-Sent Events): a `snapshot` event after every virtual minute and every command |
 | POST | `/api/simulations/{runId}/commands` | `{ "type": "START" \| "PAUSE" \| "RESUME" \| "STEP" \| "STOP", "minutes": 5 }` |
 | POST | `/api/simulations/{runId}/orders/{orderId}/cancel` | Cancel an order (order-service decides if allowed) |
 | POST | `/api/simulations/comparisons` | `{ "config": { "orderCount": 20, "courierCount": 5, "seed": 42 }, "strategies": ["NEAREST", "LOWEST_COST", "LEAST_LOADED"] }` |
@@ -153,6 +157,8 @@ Strategies: `NEAREST`, `LOWEST_COST`, `LEAST_LOADED`. Routing modes: `GRID`, `MA
 | GET | `/api/statistics/comparisons/{comparisonId}/text` | Same report as indented text |
 | GET | `/api/statistics/runs/{runId}` | Report for one run |
 | GET | `/api/statistics/runs/{runId}/events` | Event log |
+| GET | `/api/statistics/runs/{runId}/progress` | Number of events received for a run |
+| GET | `/api/statistics/comparisons/{comparisonId}/progress` | Events received per run of a comparison |
 
 ### Example comparison (20 orders, 5 couriers, seed 42)
 

@@ -46,6 +46,8 @@ public class SimulationRun {
     private RunState state = RunState.CREATED;
     private int clock = 0;
     private int nextSpecIndex = 0;
+    /** Status changes accepted by order-service (creations included); statistics should receive the same number. */
+    private int orderEventsSent = 0;
 
     public SimulationRun(String id, String comparisonId, Scenario scenario, DispatchStrategy strategy,
                          RoutingService routing, EligibilityHandler eligibility, OrderGateway orderGateway) {
@@ -142,6 +144,7 @@ public class SimulationRun {
             double routeKm = routing.distanceKm(spec.pickup(), spec.dropoff());
             String externalId = orderGateway.createOrder(runInfo(), spec, routeKm, clock);
             orders.put(spec.id(), new SimOrder(spec, externalId));
+            orderEventsSent++;
             log("ORDER_CREATED", spec.id() + " (" + spec.kind() + ", " + spec.weightKg() + " kg) created");
         }
     }
@@ -162,6 +165,7 @@ public class SimulationRun {
             }
             Courier courier = chosen.get();
             if (orderGateway.apply(order.getExternalId(), OrderAction.ASSIGN, clock, courier.getId(), null)) {
+                orderEventsSent++;
                 courier.assign(order.getId());
                 order.markAssigned(courier.getId(), clock);
                 log("ORDER_ASSIGNED", order.getId() + " assigned to " + courier.getId() + " (" + courier.getVehicle() + ")");
@@ -224,6 +228,7 @@ public class SimulationRun {
     /** Applies a transition in order-service; if rejected, the order was cancelled meanwhile. */
     private boolean transition(Courier courier, SimOrder order, OrderAction action, Double cost) {
         if (orderGateway.apply(order.getExternalId(), action, clock, courier.getId(), cost)) {
+            orderEventsSent++;
             return true;
         }
         order.markCancelled();
@@ -239,7 +244,9 @@ public class SimulationRun {
             return false;
         }
         boolean accepted = orderGateway.apply(order.getExternalId(), OrderAction.CANCEL, clock, order.getCourierId(), null);
-        if (!accepted) {
+        if (accepted) {
+            orderEventsSent++;
+        } else {
             log("CANCEL_REJECTED", order.getId() + " cannot be cancelled in status " + order.getStatus());
             return false;
         }
@@ -288,6 +295,7 @@ public class SimulationRun {
     public StrategyType getStrategyType() { return strategy.type(); }
     public RunState getState() { return state; }
     public int getClock() { return clock; }
+    public int getOrderEventsSent() { return orderEventsSent; }
     public List<Courier> getCouriers() { return List.copyOf(couriers.values()); }
     public List<SimOrder> getOrders() { return List.copyOf(orders.values()); }
     public List<SimulationEvent> getEvents() { return Collections.unmodifiableList(events); }

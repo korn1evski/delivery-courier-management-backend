@@ -18,8 +18,9 @@ public class StatisticsService {
         this.reports = reports;
     }
 
-    public void handle(OrderStatusChangedEvent event) {
-        store.record(event);
+    /** @return false if the event was a duplicate and was ignored */
+    public boolean handle(OrderStatusChangedEvent event) {
+        return store.record(event);
     }
 
     public MetricGroup runReport(String runId) {
@@ -30,6 +31,14 @@ public class StatisticsService {
 
     public MetricGroup comparisonReport(String comparisonId) {
         return reports.comparisonReport(comparisonId, store.factsForComparison(comparisonId));
+    }
+
+    public long eventsReceived(String runId) {
+        return store.eventCountForRun(runId);
+    }
+
+    public List<StatisticsStore.RunProgress> comparisonProgress(String comparisonId) {
+        return store.progressForComparison(comparisonId);
     }
 
     public List<OrderStatusChangedEvent> eventLog(String runId) {

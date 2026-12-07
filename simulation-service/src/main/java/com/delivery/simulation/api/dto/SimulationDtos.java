@@ -72,7 +72,11 @@ public final class SimulationDtos {
                     scenario.getDurationMinutes(), run.getRoutingName(), RunSummary.of(run),
                     run.getCouriers().stream().map(CourierDto::of).toList(),
                     run.getOrders().stream().map(OrderDto::of).toList(),
-                    run.getEvents(), run.getCommandHistory());
+                    lastEvents(run.getEvents(), 200), run.getCommandHistory());
+        }
+
+        private static List<SimulationEvent> lastEvents(List<SimulationEvent> events, int max) {
+            return events.size() <= max ? List.copyOf(events) : List.copyOf(events.subList(events.size() - max, events.size()));
         }
     }
 }
