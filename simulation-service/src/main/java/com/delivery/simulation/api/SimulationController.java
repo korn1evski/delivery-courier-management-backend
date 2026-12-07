@@ -8,8 +8,10 @@ import com.delivery.simulation.api.dto.SimulationDtos.RunSnapshot;
 import com.delivery.simulation.application.ComparisonResult;
 import com.delivery.simulation.application.SimulationFacade;
 import com.delivery.simulation.domain.engine.RunSummary;
+import com.delivery.simulation.infrastructure.streaming.RunStreamRegistry;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 
@@ -26,9 +29,11 @@ import java.util.List;
 public class SimulationController {
 
     private final SimulationFacade facade;
+    private final RunStreamRegistry streams;
 
-    public SimulationController(SimulationFacade facade) {
+    public SimulationController(SimulationFacade facade, RunStreamRegistry streams) {
         this.facade = facade;
+        this.streams = streams;
     }
 
     @PostMapping
@@ -53,14 +58,23 @@ public class SimulationController {
     @PostMapping("/{runId}/commands")
     public RunSnapshot command(@PathVariable String runId, @Valid @RequestBody CommandRequest request) {
         var run = facade.execute(runId, request.type(), request.minutes());
+        streams.broadcast(runId);
         synchronized (run) {
             return RunSnapshot.of(run);
         }
     }
 
+    /** Live updates: a "snapshot" event after every virtual minute and every command. */
+    @GetMapping(value = "/{runId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter stream(@PathVariable String runId) {
+        return streams.subscribe(runId);
+    }
+
     @PostMapping("/{runId}/orders/{orderId}/cancel")
     public CancelResponse cancel(@PathVariable String runId, @PathVariable String orderId) {
-        return new CancelResponse(orderId, facade.cancelOrder(runId, orderId));
+        boolean accepted = facade.cancelOrder(runId, orderId);
+        streams.broadcast(runId);
+        return new CancelResponse(orderId, accepted);
     }
 
     @PostMapping("/comparisons")
