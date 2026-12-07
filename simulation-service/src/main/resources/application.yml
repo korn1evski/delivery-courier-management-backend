@@ -1,0 +1,19 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: simulation-service
+
+simulation:
+  # Real milliseconds per virtual minute for RUNNING simulations.
+  tick-interval-ms: ${TICK_INTERVAL_MS:300}
+
+order-service:
+  url: ${ORDER_SERVICE_URL:http://localhost:8082}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
