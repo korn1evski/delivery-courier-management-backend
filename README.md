@@ -72,7 +72,7 @@ The domain and application layers do not import Spring, which is why they can be
 | 8 | Behavioral | **Strategy** | simulation-service `domain/dispatch/*Strategy` | Courier-selection algorithms are swappable and compared on the same scenario |
 | 9 | Behavioral | **State** | order-service `domain/state/*` | Valid actions depend on the order status (e.g. cancel only before pickup) without switch statements |
 | 10 | Behavioral | **Observer** | order-service `domain/event/OrderEventPublisher` + listeners in `infrastructure/listeners` | Audit history, RabbitMQ forwarding and late-delivery warnings react to status changes independently |
-| 11 | Behavioral | **Command** | simulation-service `domain/command/*` | Start / pause / resume / step / stop are objects, executed uniformly and recorded in a command history |
+| 11 | Behavioral | **Command** | simulation-service `domain/command/*` | Start / pause / resume / step / stop / speed are objects, executed uniformly and recorded in a command history |
 | 12 | Behavioral | **Chain of Responsibility** | simulation-service `domain/dispatch/eligibility/*` | Availability → capacity → range checks filter couriers before the strategy chooses; rules can be added or reordered |
 
 Each pattern class has a Javadoc comment with the problem and the solution, which can be reused in the written report.
@@ -135,7 +135,8 @@ docker compose up orders-db statistics-db rabbitmq
 | GET | `/api/simulations` | List runs with live summaries |
 | GET | `/api/simulations/{runId}` | Snapshot: grid, couriers, orders, metrics, event log, command history |
 | GET | `/api/simulations/{runId}/stream` | Live updates (Server-Sent Events): a `snapshot` event after every virtual minute and every command |
-| POST | `/api/simulations/{runId}/commands` | `{ "type": "START" \| "PAUSE" \| "RESUME" \| "STEP" \| "STOP", "minutes": 5 }` |
+| POST | `/api/simulations/{runId}/commands` | `{ "type": "START" \| "PAUSE" \| "RESUME" \| "STEP" \| "STOP" \| "SPEED", "minutes": 5, "speed": 4 }` (speed: 1, 2, 4 or 8 virtual minutes per tick) |
+| POST | `/api/simulations/{runId}/orders` | Place an order during a run: `{ "type": "FOOD", "weightKg": 2, "pickup": {"x": 3, "y": 4}, "dropoff": {"x": 10, "y": 12}, "express": true }`. order-service validates it (400 with the reason if invalid) |
 | POST | `/api/simulations/{runId}/orders/{orderId}/cancel` | Cancel an order (order-service decides if allowed) |
 | POST | `/api/simulations/comparisons` | `{ "config": { "orderCount": 20, "courierCount": 5, "seed": 42 }, "strategies": ["NEAREST", "LOWEST_COST", "LEAST_LOADED"] }` |
 

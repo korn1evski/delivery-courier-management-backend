@@ -4,6 +4,7 @@ import com.delivery.simulation.domain.engine.OrderAction;
 import com.delivery.simulation.domain.engine.OrderGateway;
 import com.delivery.simulation.domain.model.OrderSpec;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
@@ -34,11 +35,22 @@ public class RestOrderGateway implements OrderGateway {
                 spec.kind().name(), spec.weightKg(), spec.pickup().x(), spec.pickup().y(),
                 spec.dropoff().x(), spec.dropoff().y(), Math.round(routeKm * 100.0) / 100.0,
                 spec.express(), spec.insured(), minute);
-        OrderResponse response = client.post()
-                .uri("/api/orders")
-                .body(body)
-                .retrieve()
-                .body(OrderResponse.class);
+        OrderResponse response;
+        try {
+            response = client.post()
+                    .uri("/api/orders")
+                    .body(body)
+                    .retrieve()
+                    .body(OrderResponse.class);
+        } catch (HttpClientErrorException e) {
+            if (e.getStatusCode() == HttpStatus.BAD_REQUEST) {
+                // order-service rejected the order (Factory Method rules, e.g. food over 5 kg).
+                ProblemDetail problem = e.getResponseBodyAs(ProblemDetail.class);
+                throw new IllegalArgumentException(problem != null && problem.getDetail() != null
+                        ? problem.getDetail() : "order-service rejected the order");
+            }
+            throw e;
+        }
         if (response == null) {
             throw new IllegalStateException("order-service returned no body when creating " + spec.id());
         }

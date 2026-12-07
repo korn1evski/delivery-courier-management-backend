@@ -11,7 +11,11 @@ import com.delivery.simulation.domain.engine.OrderGateway;
 import com.delivery.simulation.domain.engine.RunState;
 import com.delivery.simulation.domain.engine.RunSummary;
 import com.delivery.simulation.domain.engine.SimulationRun;
+import com.delivery.simulation.domain.model.OrderKind;
 import com.delivery.simulation.domain.model.OrderSpec;
+import com.delivery.simulation.domain.model.Point;
+import com.delivery.simulation.domain.model.Courier;
+import com.delivery.simulation.domain.model.VehicleType;
 import com.delivery.simulation.domain.model.Scenario;
 import com.delivery.simulation.domain.model.ScenarioBuilder;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +42,9 @@ class SimulationFacadeTest {
 
         @Override
         public String createOrder(RunInfo run, OrderSpec spec, double routeKm, int minute) {
+            if (spec.kind() == OrderKind.FOOD && spec.weightKg() > 5) {
+                throw new IllegalArgumentException("Food orders cannot exceed 5 kg");
+            }
             String id = "ext-" + (++seq);
             status.put(id, "CREATED");
             return id;
@@ -110,6 +117,50 @@ class SimulationFacadeTest {
         facade.execute(run.getId(), Commands.Type.STOP, null);
         assertEquals(RunState.FINISHED, run.getState());
         assertEquals(List.of("t=10 STEP 10", "t=10 STOP"), run.getCommandHistory());
+    }
+
+    @Test
+    void speedCommandAdvancesSeveralMinutesPerTick() {
+        SimulationRun run = facade.createRun(config);
+        facade.execute(run.getId(), Commands.Type.START, null);
+        facade.execute(run.getId(), Commands.Type.SPEED, null, 4);
+        facade.tickRunningRuns();
+        assertEquals(4, run.getClock());
+        assertThrows(IllegalArgumentException.class, () -> facade.execute(run.getId(), Commands.Type.SPEED, null, 3));
+    }
+
+    @Test
+    void placedOrderIsDispatchedAndDelivered() {
+        SimulationRun run = facade.createRun(new SimulationConfig(1, 2, 240, 3L, 20, StrategyType.NEAREST, null));
+        facade.execute(run.getId(), Commands.Type.STEP, 1);
+        facade.placeOrder(run.getId(), OrderKind.PARCEL, new Point(2, 2), new Point(6, 9), 3.0, true);
+        assertEquals(2, run.getTotalOrders());
+        facade.execute(run.getId(), Commands.Type.STEP, 200);
+        var placed = run.getOrders().stream().filter(o -> o.getId().equals("P1")).findFirst().orElseThrow();
+        assertEquals("DELIVERED", placed.getStatus().name());
+    }
+
+    @Test
+    void invalidPlacedOrderIsRejected() {
+        SimulationRun run = facade.createRun(config);
+        assertThrows(IllegalArgumentException.class,
+                () -> facade.placeOrder(run.getId(), OrderKind.FOOD, new Point(1, 1), new Point(3, 3), 7.0, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> facade.placeOrder(run.getId(), OrderKind.PARCEL, new Point(1, 1), new Point(30, 3), 2.0, false));
+        assertEquals(20, run.getTotalOrders());
+    }
+
+    @Test
+    void couriersNeverCutAcrossBlocks() {
+        // A courier released in the middle of a vertical street, then sent somewhere else.
+        Courier courier = new Courier("C9", "Test", VehicleType.CAR, new Point(4, 6.5));
+        Point target = new Point(9, 2);
+        while (!courier.getPosition().sameAs(target)) {
+            courier.moveTowards(target, 0.3);
+            Point p = courier.getPosition();
+            boolean onStreet = Math.abs(p.x() - Math.rint(p.x())) < 1e-9 || Math.abs(p.y() - Math.rint(p.y())) < 1e-9;
+            assertTrue(onStreet, "Courier left the streets at " + p);
+        }
     }
 
     private static List<String> keys(List<RunSummary> runs) {

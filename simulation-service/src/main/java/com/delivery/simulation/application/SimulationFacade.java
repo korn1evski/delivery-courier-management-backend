@@ -8,6 +8,8 @@ import com.delivery.simulation.domain.engine.OrderGateway;
 import com.delivery.simulation.domain.engine.RunState;
 import com.delivery.simulation.domain.engine.RunSummary;
 import com.delivery.simulation.domain.engine.SimulationRun;
+import com.delivery.simulation.domain.model.OrderKind;
+import com.delivery.simulation.domain.model.Point;
 import com.delivery.simulation.domain.model.Scenario;
 import com.delivery.simulation.domain.model.ScenarioBuilder;
 import com.delivery.simulation.domain.routing.GridDistanceCalculator;
@@ -51,8 +53,12 @@ public class SimulationFacade {
 
     /** Executes start / pause / resume / step / stop as a Command object. */
     public SimulationRun execute(String runId, Commands.Type type, Integer minutes) {
+        return execute(runId, type, minutes, null);
+    }
+
+    public SimulationRun execute(String runId, Commands.Type type, Integer minutes, Integer speed) {
         SimulationRun run = get(runId);
-        SimulationCommand command = Commands.of(type, minutes);
+        SimulationCommand command = Commands.of(type, minutes, speed);
         synchronized (run) {
             command.execute(run);
             run.recordCommand(command.describe());
@@ -89,11 +95,20 @@ public class SimulationFacade {
         }
     }
 
-    /** Called by the real-time scheduler: one virtual minute for every running run. */
+    /** Lets the user add an order to a run that is not finished. */
+    public SimulationRun placeOrder(String runId, OrderKind kind, Point pickup, Point dropoff, double weightKg, boolean express) {
+        SimulationRun run = get(runId);
+        synchronized (run) {
+            run.placeOrder(kind, pickup, dropoff, weightKg, express);
+        }
+        return run;
+    }
+
+    /** Called by the real-time scheduler: each running run advances by its speed (1, 2, 4 or 8 minutes). */
     public void tickRunningRuns() {
         for (SimulationRun run : runs.findAll()) {
             synchronized (run) {
-                if (run.getState() == RunState.RUNNING) {
+                for (int i = 0; i < run.getSpeed() && run.getState() == RunState.RUNNING; i++) {
                     run.tick();
                 }
             }

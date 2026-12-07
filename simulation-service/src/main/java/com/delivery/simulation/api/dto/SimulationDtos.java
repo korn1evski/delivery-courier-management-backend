@@ -8,9 +8,12 @@ import com.delivery.simulation.domain.engine.SimulationEvent;
 import com.delivery.simulation.domain.engine.SimulationRun;
 import com.delivery.simulation.domain.model.Courier;
 import com.delivery.simulation.domain.model.SimOrder;
+import com.delivery.simulation.domain.model.OrderKind;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 
 import java.util.List;
 
@@ -35,7 +38,14 @@ public final class SimulationDtos {
 
     public record CompareRequest(@NotNull ConfigRequest config, List<StrategyType> strategies) {}
 
-    public record CommandRequest(@NotNull Commands.Type type, @Min(1) @Max(1000) Integer minutes) {}
+    public record CommandRequest(@NotNull Commands.Type type, @Min(1) @Max(1000) Integer minutes, Integer speed) {}
+
+    public record PlaceOrderRequest(
+            @NotNull OrderKind type,
+            @Positive double weightKg,
+            @NotNull @Valid PointDto pickup,
+            @NotNull @Valid PointDto dropoff,
+            boolean express) {}
 
     public record CancelResponse(String orderId, boolean accepted) {}
 
