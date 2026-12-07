@@ -151,6 +151,17 @@ class SimulationFacadeTest {
     }
 
     @Test
+    void hiredCourierTakesWork() {
+        SimulationRun run = facade.createRun(new SimulationConfig(6, 1, 240, 5L, 20, StrategyType.LEAST_LOADED, null));
+        facade.hireCourier(run.getId(), VehicleType.CAR, new Point(10, 10));
+        assertEquals(2, run.getCouriers().size());
+        facade.execute(run.getId(), Commands.Type.STEP, 239);
+        var hired = run.getCouriers().stream().filter(c -> c.getId().equals("C2")).findFirst().orElseThrow();
+        assertTrue(hired.getCompletedDeliveries() > 0, "The hired courier should deliver orders");
+        assertThrows(IllegalStateException.class, () -> facade.hireCourier(run.getId(), VehicleType.BICYCLE, new Point(1, 1)));
+    }
+
+    @Test
     void couriersNeverCutAcrossBlocks() {
         // A courier released in the middle of a vertical street, then sent somewhere else.
         Courier courier = new Courier("C9", "Test", VehicleType.CAR, new Point(4, 6.5));

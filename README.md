@@ -136,6 +136,7 @@ docker compose up orders-db statistics-db rabbitmq
 | GET | `/api/simulations/{runId}` | Snapshot: grid, couriers, orders, metrics, event log, command history |
 | GET | `/api/simulations/{runId}/stream` | Live updates (Server-Sent Events): a `snapshot` event after every virtual minute and every command |
 | POST | `/api/simulations/{runId}/commands` | `{ "type": "START" \| "PAUSE" \| "RESUME" \| "STEP" \| "STOP" \| "SPEED", "minutes": 5, "speed": 4 }` (speed: 1, 2, 4 or 8 virtual minutes per tick) |
+| POST | `/api/simulations/{runId}/couriers` | Hire a courier during a run: `{ "vehicle": "CAR", "position": {"x": 10, "y": 4} }` |
 | POST | `/api/simulations/{runId}/orders` | Place an order during a run: `{ "type": "FOOD", "weightKg": 2, "pickup": {"x": 3, "y": 4}, "dropoff": {"x": 10, "y": 12}, "express": true }`. order-service validates it (400 with the reason if invalid) |
 | POST | `/api/simulations/{runId}/orders/{orderId}/cancel` | Cancel an order (order-service decides if allowed) |
 | POST | `/api/simulations/comparisons` | `{ "config": { "orderCount": 20, "courierCount": 5, "seed": 42 }, "strategies": ["NEAREST", "LOWEST_COST", "LEAST_LOADED"] }` |
