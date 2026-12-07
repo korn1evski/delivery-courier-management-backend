@@ -1,6 +1,7 @@
 package com.delivery.statistics.api;
 
 import com.delivery.statistics.application.StatisticsService;
+import com.delivery.statistics.application.StatisticsStore.RunProgress;
 import com.delivery.statistics.domain.event.OrderStatusChangedEvent;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,6 +31,20 @@ public class StatisticsController {
     @GetMapping(value = "/runs/{runId}/text", produces = "text/plain")
     public String runReportText(@PathVariable String runId) {
         return String.join("\n", statistics.runReport(runId).render(0));
+    }
+
+    /**
+     * How many events have arrived for a run. Events travel asynchronously through RabbitMQ, so
+     * the frontend compares this with the number simulation-service sent before trusting a report.
+     */
+    @GetMapping("/runs/{runId}/progress")
+    public Map<String, Object> runProgress(@PathVariable String runId) {
+        return Map.of("runId", runId, "eventsReceived", statistics.eventsReceived(runId));
+    }
+
+    @GetMapping("/comparisons/{comparisonId}/progress")
+    public List<RunProgress> comparisonProgress(@PathVariable String comparisonId) {
+        return statistics.comparisonProgress(comparisonId);
     }
 
     @GetMapping("/runs/{runId}/events")

@@ -19,7 +19,10 @@ public class JpaStatisticsStore implements StatisticsStore {
 
     @Override
     @Transactional
-    public void record(OrderStatusChangedEvent e) {
+    public boolean record(OrderStatusChangedEvent e) {
+        if (events.existsByOrderIdAndToStatus(e.orderId(), e.toStatus())) {
+            return false;
+        }
         EventLogEntity log = new EventLogEntity();
         log.orderId = e.orderId();
         log.runId = e.runId();
@@ -55,6 +58,7 @@ public class JpaStatisticsStore implements StatisticsStore {
         fact.customerPriceMdl = e.customerPriceMdl();
         fact.late = e.late();
         facts.save(fact);
+        return true;
     }
 
     @Override
@@ -73,6 +77,18 @@ public class JpaStatisticsStore implements StatisticsStore {
                 .map(l -> new OrderStatusChangedEvent(l.orderId, l.runId, l.comparisonId, l.strategy,
                         l.simulationOrderId, l.orderType, l.fromStatus, l.toStatus, l.minute, l.createdAtMinute,
                         l.courierId, l.deliveryCostMdl, l.customerPriceMdl, l.maxDeliveryMinutes, l.late))
+                .toList();
+    }
+
+    @Override
+    public long eventCountForRun(String runId) {
+        return events.countByRunId(runId);
+    }
+
+    @Override
+    public List<RunProgress> progressForComparison(String comparisonId) {
+        return events.countByRunForComparison(comparisonId).stream()
+                .map(row -> new RunProgress((String) row[0], (String) row[1], ((Number) row[2]).longValue()))
                 .toList();
     }
 
