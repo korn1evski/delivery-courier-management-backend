@@ -118,8 +118,13 @@ public class SimulationFacade {
     public void tickRunningRuns() {
         for (SimulationRun run : runs.findAll()) {
             synchronized (run) {
-                for (int i = 0; i < run.getSpeed() && run.getState() == RunState.RUNNING; i++) {
-                    run.tick();
+                try {
+                    for (int i = 0; i < run.getSpeed() && run.getState() == RunState.RUNNING; i++) {
+                        run.tick();
+                    }
+                } catch (RuntimeException e) {
+                    // Typically order-service being down or too slow: pause this run, keep the others going.
+                    run.pauseAfterFailure("order-service did not respond (" + e.getClass().getSimpleName() + ")");
                 }
             }
         }

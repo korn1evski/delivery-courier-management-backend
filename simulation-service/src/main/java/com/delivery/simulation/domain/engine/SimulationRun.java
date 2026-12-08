@@ -163,6 +163,17 @@ public class SimulationRun {
         }
     }
 
+    /**
+     * Called when a tick failed because another service did not answer. The run is paused so it
+     * can be resumed once the service is back, instead of continuing with a half-applied minute.
+     */
+    public void pauseAfterFailure(String reason) {
+        if (state == RunState.RUNNING) {
+            state = RunState.PAUSED;
+        }
+        log("ERROR", "Paused: " + reason + ". Press Resume when the service is back.");
+    }
+
     public void stop() {
         if (state == RunState.FINISHED) {
             throw new IllegalStateException("Run is already finished");
@@ -205,9 +216,20 @@ public class SimulationRun {
     private void releaseNewOrders() {
         List<OrderSpec> specs = scenario.getOrderSpecs();
         while (nextSpecIndex < specs.size() && specs.get(nextSpecIndex).createdAtMinute() <= clock) {
-            OrderSpec spec = specs.get(nextSpecIndex++);
+            OrderSpec spec = specs.get(nextSpecIndex);
             double routeKm = routing.distanceKm(spec.pickup(), spec.dropoff());
-            String externalId = orderGateway.createOrder(runInfo(), spec, routeKm, clock);
+            // Only count the order as released once order-service has accepted it, so a failure
+            // here retries the same order on the next tick instead of losing it.
+            String externalId;
+            try {
+                externalId = orderGateway.createOrder(runInfo(), spec, routeKm, clock);
+            } catch (IllegalArgumentException rejected) {
+                // order-service answered and refused this order: skip it, retrying would not help.
+                nextSpecIndex++;
+                log("ORDER_REJECTED", spec.id() + " refused by order-service: " + rejected.getMessage());
+                continue;
+            }
+            nextSpecIndex++;
             orders.put(spec.id(), new SimOrder(spec, externalId));
             orderEventsSent++;
             log("ORDER_CREATED", spec.id() + " (" + spec.kind() + ", " + spec.weightKg() + " kg) created");

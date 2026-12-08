@@ -73,6 +73,20 @@ class SimulationFacadeTest {
         public Collection<SimulationRun> findAll() { return runs.values(); }
     }
 
+    /** order-service that is down for the first few calls, like during a restart. */
+    static class FlakyOrderGateway extends FakeOrderGateway {
+        int failuresLeft = 1;
+
+        @Override
+        public String createOrder(RunInfo run, OrderSpec spec, double routeKm, int minute) {
+            if (failuresLeft > 0) {
+                failuresLeft--;
+                throw new IllegalStateException("order-service unavailable");
+            }
+            return super.createOrder(run, spec, routeKm, minute);
+        }
+    }
+
     private SimulationFacade facade;
     private final SimulationConfig config = new SimulationConfig(20, 5, 240, 42L, 20, null, null);
 
@@ -193,5 +207,37 @@ class SimulationFacadeTest {
         return runs.stream()
                 .map(r -> r.strategy() + r.delivered() + r.averageDeliveryMinutes() + r.totalCostMdl() + r.workloadByCourier())
                 .toList();
+    }
+    @Test
+    void outageInOrderServicePausesTheRunWithoutLosingOrders() {
+        FlakyOrderGateway gateway = new FlakyOrderGateway();
+        SimulationFacade flaky = new SimulationFacade(new MemoryRuns(), gateway);
+        SimulationRun run = flaky.createRun(config);
+        flaky.execute(run.getId(), Commands.Type.START, null);
+        for (int i = 0; i < 30 && run.getState() == RunState.RUNNING; i++) {
+            flaky.tickRunningRuns();
+        }
+        assertEquals(RunState.PAUSED, run.getState());
+
+        flaky.execute(run.getId(), Commands.Type.RESUME, null);
+        while (run.getState() == RunState.RUNNING) {
+            flaky.tickRunningRuns();
+        }
+        RunSummary summary = RunSummary.of(run);
+        assertEquals(20, summary.totalOrders());
+        assertEquals(20, summary.delivered());
+    }
+
+    @Test
+    void repositoryForgetsOldestFinishedRunsFirst() {
+        var repo = new com.delivery.simulation.infrastructure.persistence.InMemoryRunRepository();
+        SimulationFacade limited = new SimulationFacade(repo, new FakeOrderGateway());
+        SimulationRun active = limited.createRun(config);
+        for (int i = 0; i < 70; i++) {
+            SimulationRun r = limited.createRun(config);
+            limited.execute(r.getId(), Commands.Type.STOP, null);
+        }
+        assertTrue(repo.findAll().size() <= 60);
+        assertTrue(repo.findById(active.getId()).isPresent());
     }
 }
