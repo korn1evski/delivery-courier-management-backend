@@ -19,6 +19,16 @@ public class LowestCostStrategy implements DispatchStrategy {
     }
 
     @Override
+    public double score(Courier courier, OrderSpec order, DispatchContext ctx) {
+        return ctx.costEstimator().estimate(courier, order);
+    }
+
+    @Override
+    public String scoreLabel() {
+        return "Estimated delivery cost (MDL)";
+    }
+
+    @Override
     public StrategyType type() {
         return StrategyType.LOWEST_COST;
     }

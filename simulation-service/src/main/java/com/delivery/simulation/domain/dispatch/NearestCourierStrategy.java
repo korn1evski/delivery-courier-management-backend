@@ -18,6 +18,16 @@ public class NearestCourierStrategy implements DispatchStrategy {
     }
 
     @Override
+    public double score(Courier courier, OrderSpec order, DispatchContext ctx) {
+        return ctx.routing().distanceKm(courier.getPosition(), order.pickup());
+    }
+
+    @Override
+    public String scoreLabel() {
+        return "Distance to pickup (km)";
+    }
+
+    @Override
     public StrategyType type() {
         return StrategyType.NEAREST;
     }

@@ -22,6 +22,16 @@ public class LeastLoadedStrategy implements DispatchStrategy {
     }
 
     @Override
+    public double score(Courier courier, OrderSpec order, DispatchContext ctx) {
+        return courier.getCompletedDeliveries();
+    }
+
+    @Override
+    public String scoreLabel() {
+        return "Deliveries completed so far (ties: nearest)";
+    }
+
+    @Override
     public StrategyType type() {
         return StrategyType.LEAST_LOADED;
     }

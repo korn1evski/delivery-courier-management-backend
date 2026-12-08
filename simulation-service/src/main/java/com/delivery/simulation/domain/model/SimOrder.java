@@ -1,5 +1,7 @@
 package com.delivery.simulation.domain.model;
 
+import com.delivery.simulation.domain.dispatch.DispatchDecision;
+
 /** Runtime state of one order inside one simulation run. */
 public class SimOrder {
 
@@ -12,6 +14,7 @@ public class SimOrder {
     private Integer deliveredAt;
     private double km;
     private double costMdl;
+    private DispatchDecision dispatchDecision;
 
     public SimOrder(OrderSpec spec, String externalId) {
         this.spec = spec;
@@ -45,6 +48,8 @@ public class SimOrder {
 
     public void addKm(double km) { this.km += km; }
 
+    public void recordDispatch(DispatchDecision decision) { this.dispatchDecision = decision; }
+
     /** Minutes from order creation to delivery, or null if not delivered. */
     public Integer deliveryMinutes() {
         return deliveredAt == null ? null : deliveredAt - spec.createdAtMinute();
@@ -60,4 +65,5 @@ public class SimOrder {
     public Integer getDeliveredAt() { return deliveredAt; }
     public double getKm() { return km; }
     public double getCostMdl() { return costMdl; }
+    public DispatchDecision getDispatchDecision() { return dispatchDecision; }
 }

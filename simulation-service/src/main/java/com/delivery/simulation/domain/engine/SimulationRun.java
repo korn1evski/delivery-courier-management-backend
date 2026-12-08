@@ -1,6 +1,7 @@
 package com.delivery.simulation.domain.engine;
 
 import com.delivery.simulation.domain.dispatch.CostEstimator;
+import com.delivery.simulation.domain.dispatch.DispatchDecision;
 import com.delivery.simulation.domain.dispatch.DispatchContext;
 import com.delivery.simulation.domain.dispatch.DispatchStrategy;
 import com.delivery.simulation.domain.dispatch.StrategyType;
@@ -219,7 +220,8 @@ public class SimulationRun {
             if (order.getStatus() != SimOrderStatus.CREATED) {
                 continue;
             }
-            List<Courier> eligible = eligibility.filter(order.getSpec(), List.copyOf(couriers.values()), ctx);
+            List<DispatchDecision.EligibilityStep> trace = new ArrayList<>();
+            List<Courier> eligible = eligibility.filter(order.getSpec(), List.copyOf(couriers.values()), ctx, trace);
             if (eligible.isEmpty()) {
                 continue;
             }
@@ -228,10 +230,18 @@ public class SimulationRun {
                 continue;
             }
             Courier courier = chosen.get();
+            List<DispatchDecision.CandidateScore> scores = eligible.stream()
+                    .map(c -> new DispatchDecision.CandidateScore(c.getId(),
+                            Math.round(strategy.score(c, order.getSpec(), ctx) * 100.0) / 100.0))
+                    .toList();
             if (orderGateway.apply(order.getExternalId(), OrderAction.ASSIGN, clock, courier.getId(), null)) {
                 orderEventsSent++;
                 courier.assign(order.getId());
                 order.markAssigned(courier.getId(), clock);
+                order.recordDispatch(new DispatchDecision(clock, strategy.type().name(), trace,
+                        strategy.scoreLabel(), scores, courier.getId()));
+                log("DISPATCH", order.getId() + ": " + couriers.size() + " couriers → " + eligible.size()
+                        + " eligible → " + strategy.type() + " chose " + courier.getId());
                 log("ORDER_ASSIGNED", order.getId() + " assigned to " + courier.getId() + " (" + courier.getVehicle() + ")");
             } else {
                 order.markCancelled();
