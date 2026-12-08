@@ -133,7 +133,7 @@ docker compose up orders-db statistics-db rabbitmq
 |---|---|---|
 | POST | `/api/simulations` | Create a run. Body: `{ "orderCount": 20, "courierCount": 5, "durationMinutes": 240, "seed": 42, "strategy": "NEAREST", "routingMode": "GRID" }` (all optional) |
 | GET | `/api/simulations` | List runs with live summaries |
-| GET | `/api/simulations/{runId}` | Snapshot: grid, couriers, orders, metrics, event log, command history |
+| GET | `/api/simulations/{runId}` | Snapshot: grid, couriers, orders, metrics, event log, command history. Each assigned order includes its `dispatch` decision: what each eligibility rule kept and the strategy's score per courier |
 | GET | `/api/simulations/{runId}/stream` | Live updates (Server-Sent Events): a `snapshot` event after every virtual minute and every command |
 | POST | `/api/simulations/{runId}/commands` | `{ "type": "START" \| "PAUSE" \| "RESUME" \| "STEP" \| "STOP" \| "SPEED", "minutes": 5, "speed": 4 }` (speed: 1, 2, 4 or 8 virtual minutes per tick) |
 | POST | `/api/simulations/{runId}/couriers` | Hire a courier during a run: `{ "vehicle": "CAR", "position": {"x": 10, "y": 4} }` |
