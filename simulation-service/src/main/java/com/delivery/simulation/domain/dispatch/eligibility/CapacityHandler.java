@@ -15,4 +15,9 @@ public class CapacityHandler extends EligibilityHandler {
                 .filter(c -> c.getVehicle().maxWeightKg() >= order.weightKg())
                 .toList();
     }
+
+    @Override
+    protected String rule(OrderSpec order) {
+        return "Vehicle can carry " + order.weightKg() + " kg";
+    }
 }

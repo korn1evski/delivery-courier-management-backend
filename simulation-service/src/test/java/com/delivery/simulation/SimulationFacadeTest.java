@@ -162,6 +162,21 @@ class SimulationFacadeTest {
     }
 
     @Test
+    void dispatchDecisionExplainsTheChoice() {
+        SimulationRun run = facade.createRun(new SimulationConfig(10, 5, 240, 42L, 20, StrategyType.LOWEST_COST, null));
+        facade.execute(run.getId(), Commands.Type.STEP, 60);
+        var assigned = run.getOrders().stream().filter(o -> o.getDispatchDecision() != null).findFirst().orElseThrow();
+        var decision = assigned.getDispatchDecision();
+        assertEquals(3, decision.steps().size());
+        assertEquals(5, decision.steps().get(0).before().size());
+        assertEquals(assigned.getCourierId(), decision.chosenCourierId());
+        double best = decision.scores().stream().mapToDouble(s -> s.score()).min().orElseThrow();
+        double chosen = decision.scores().stream().filter(s -> s.courierId().equals(decision.chosenCourierId()))
+                .findFirst().orElseThrow().score();
+        assertEquals(best, chosen, 1e-9);
+    }
+
+    @Test
     void couriersNeverCutAcrossBlocks() {
         // A courier released in the middle of a vertical street, then sent somewhere else.
         Courier courier = new Courier("C9", "Test", VehicleType.CAR, new Point(4, 6.5));

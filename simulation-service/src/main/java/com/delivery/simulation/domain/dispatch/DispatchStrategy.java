@@ -26,5 +26,11 @@ public interface DispatchStrategy {
      */
     Optional<Courier> select(OrderSpec order, List<Courier> eligible, DispatchContext context);
 
+    /** The value this strategy minimises for a courier (used to explain the decision). */
+    double score(Courier courier, OrderSpec order, DispatchContext context);
+
+    /** What {@link #score} measures, e.g. "Distance to pickup (km)". */
+    String scoreLabel();
+
     StrategyType type();
 }

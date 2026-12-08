@@ -17,4 +17,9 @@ public class RangeHandler extends EligibilityHandler {
                         <= c.getVehicle().maxRouteKm())
                 .toList();
     }
+
+    @Override
+    protected String rule(OrderSpec order) {
+        return "Route within the vehicle's range";
+    }
 }

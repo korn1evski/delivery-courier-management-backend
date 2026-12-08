@@ -13,4 +13,9 @@ public class AvailabilityHandler extends EligibilityHandler {
     protected List<Courier> apply(OrderSpec order, List<Courier> candidates, DispatchContext ctx) {
         return candidates.stream().filter(Courier::isAvailable).toList();
     }
+
+    @Override
+    protected String rule(OrderSpec order) {
+        return "Available (not on a delivery)";
+    }
 }

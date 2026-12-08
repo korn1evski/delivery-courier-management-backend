@@ -2,6 +2,7 @@ package com.delivery.simulation.api.dto;
 
 import com.delivery.simulation.application.SimulationConfig;
 import com.delivery.simulation.domain.command.Commands;
+import com.delivery.simulation.domain.dispatch.DispatchDecision;
 import com.delivery.simulation.domain.dispatch.StrategyType;
 import com.delivery.simulation.domain.engine.RunSummary;
 import com.delivery.simulation.domain.engine.SimulationEvent;
@@ -65,13 +66,14 @@ public final class SimulationDtos {
 
     public record OrderDto(String id, String externalId, String type, double weightKg, PointDto pickup, PointDto dropoff,
                            boolean express, boolean insured, String status, String courierId, int createdAt,
-                           Integer assignedAt, Integer pickedUpAt, Integer deliveredAt, double costMdl) {
+                           Integer assignedAt, Integer pickedUpAt, Integer deliveredAt, double costMdl,
+                           DispatchDecision dispatch) {
         static OrderDto of(SimOrder o) {
             var s = o.getSpec();
             return new OrderDto(o.getId(), o.getExternalId(), s.kind().name(), s.weightKg(),
                     new PointDto(s.pickup().x(), s.pickup().y()), new PointDto(s.dropoff().x(), s.dropoff().y()),
                     s.express(), s.insured(), o.getStatus().name(), o.getCourierId(), s.createdAtMinute(),
-                    o.getAssignedAt(), o.getPickedUpAt(), o.getDeliveredAt(), o.getCostMdl());
+                    o.getAssignedAt(), o.getPickedUpAt(), o.getDeliveredAt(), o.getCostMdl(), o.getDispatchDecision());
         }
     }
 
