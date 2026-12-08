@@ -1,4 +1,4 @@
-# Delivery and Courier Management Simulator — Backend
+# Delivery and Courier Management Simulator: backend
 
 [![CI](https://github.com/korn1evski/delivery-courier-management-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/korn1evski/delivery-courier-management-backend/actions/workflows/ci.yml)
 
@@ -7,7 +7,7 @@
 University project for **Arhitectura sistemelor software (ASS)** and **Tehnici de proiectare a sistemelor software (TPSS)**.
 
 - **Architectural pattern (ASS):** Microservices. Each service is internally organised in layers (API → application → domain ← infrastructure).
-- **Design patterns (TPSS):** 12 GoF patterns — 3 creational, 4 structural, 5 behavioral.
+- **Design patterns (TPSS):** 12 GoF patterns: 3 creational, 4 structural, 5 behavioral.
 
 The frontend lives in a separate repository: `delivery-courier-management-frontend`.
 
@@ -30,15 +30,16 @@ flowchart LR
 
 | Service | Responsibility | Data |
 |---|---|---|
-| **api-gateway** | Single entry point for the frontend, routing and CORS | — |
+| **api-gateway** | Single entry point for the frontend, routing and CORS | none |
 | **simulation-service** | Scenario generation, virtual clock, courier movement, routing, dispatch strategies, run controls | In memory (runs are short-lived and change every tick) |
 | **order-service** | Order types, pricing, lifecycle rules, cancellation, audit history | PostgreSQL `orders` |
 | **statistics-service** | Event log, delivery/time/cost/workload metrics, strategy comparisons | PostgreSQL `statistics` |
 
 ### Why these boundaries
 
-- **Dispatch and routing stay inside simulation-service.** They run hundreds of times per simulated minute. Over the network they would be slow, and asynchronous timing would make runs non-reproducible — which would break the main demo (same seed ⇒ same result).
+- **Dispatch and routing stay inside simulation-service.** They run hundreds of times per simulated minute. Over the network they would be slow, and asynchronous timing would make runs non-reproducible, which would break the main demo (same seed, same result).
 - **simulation → order is synchronous REST.** The simulation waits for order-service to accept or reject each transition (HTTP 409 = rejected by the State pattern), so the order of events is fixed.
+- **If order-service is down, the run pauses.** Calls have a 2 s connect and 5 s read timeout. A failed minute pauses only that run and writes the reason to its event log; no order is lost, and Resume continues once the service is back.
 - **order → statistics is asynchronous (RabbitMQ).** Statistics are not on the critical path; if statistics-service is down, the simulation keeps working and events wait in the queue.
 - **Database per service.** Services never read each other's tables.
 - **Eventual consistency is made visible.** Every run reports `orderEventsSent`; statistics-service reports `eventsReceived`. A report is complete when the two match, and the frontend shows the progress until then.
@@ -50,7 +51,7 @@ flowchart LR
 ```
 api/             REST controllers and DTOs (presentation)
 application/     use cases, facade, ports (interfaces) for persistence and other services
-domain/          business rules and design patterns — plain Java, no Spring
+domain/          business rules and design patterns, plain Java with no Spring
 infrastructure/  Spring config, JPA, RabbitMQ, REST clients (implements the ports)
 ```
 
